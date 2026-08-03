@@ -1,0 +1,84 @@
+---
+import { getCollection, render } from "astro:content";
+import Layout from "../../layouts/Layout.astro";
+
+// 获取所有文章
+const allPosts = await getCollection("blog");
+
+// 当前文章
+export async function getStaticPaths() {
+  const posts = await getCollection("blog", ({ data }) => {
+    return data.draft !== true;
+  });
+
+  return posts.map((post) => ({
+    params: {
+      slug: post.id,
+    },
+    props: {
+      post,
+    },
+  }));
+}
+
+const { post } = Astro.props;
+const { Content, headings } = await render(post);
+
+// 同系列文章
+const seriesPosts = allPosts
+  .filter(p => p.data.series === post.data.series)
+  .sort((a, b) => a.data.order - b.data.order);
+
+const currentIndex = seriesPosts.findIndex(p => p.id === post.id);
+
+const prevPost =
+  currentIndex > 0 ? seriesPosts[currentIndex - 1] : null;
+
+const nextPost =
+  currentIndex < seriesPosts.length - 1
+    ? seriesPosts[currentIndex + 1]
+    : null;
+---
+
+<Layout
+  title={post.data.title}
+  description={post.data.description}
+  pubDate={post.data.pubDate}
+  tags={post.data.tags}
+  headings={headings}
+>
+  <!-- 文章内容 -->
+  <Content />
+
+  <!-- ========================= -->
+  <!-- 🔥 你要插入的代码就在这里 -->
+  <!-- ========================= -->
+
+  <!-- 显示系列导航 -->
+  <div class="series-nav">
+    <span>系列: {post.data.series}</span>
+    <a href="/blog">返回目录</a>
+  </div>
+
+  <!-- 分页导航 -->
+  <nav class="pagination">
+    <div class="prev">
+      {prevPost && (
+        <a href={`/blog/${prevPost.id}`}>
+          <span>← 上一篇</span>
+          <span>{prevPost.data.title}</span>
+        </a>
+      )}
+    </div>
+
+    <div class="next">
+      {nextPost && (
+        <a href={`/blog/${nextPost.id}`}>
+          <span>下一篇 →</span>
+          <span>{nextPost.data.title}</span>
+        </a>
+      )}
+    </div>
+  </nav>
+
+</Layout>
